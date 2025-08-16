@@ -26,7 +26,6 @@ import hudson.model.Run;
 import hudson.model.TaskListener;
 import java.io.IOException;
 import java.util.LinkedList;
-import java.util.Locale;
 
 /** A class to contain common utility operations */
 public class StorageUtil {
@@ -52,17 +51,16 @@ public class StorageUtil {
         // Ultra-minimal hardening
         if (includePath.endsWith("/")) includePath = includePath.substring(0, includePath.length() - 1);
         if (workspacePath.endsWith("/")) workspacePath = workspacePath.substring(0, workspacePath.length() - 1);
-        if (includePath.length() > 1 && includePath.charAt(1) == ':' &&
-            workspacePath.length() > 1 && workspacePath.charAt(1) == ':') {
-            includePath = includePath.toLowerCase(java.util.Locale.ROOT);
-            workspacePath = workspacePath.toLowerCase(java.util.Locale.ROOT);
-        }
+        final boolean winLike = includePath.length() > 1 && includePath.charAt(1) == ':'
+                            && workspacePath.length() > 1 && workspacePath.charAt(1) == ':';
 
         include = new FilePath(include.getChannel(), includePath);
         workspace = new FilePath(workspace.getChannel(), workspacePath);
 
         LinkedList<String> segments = new LinkedList<String>();
-        while (include != null && !include.equals(workspace)) {
+        while (include != null && !(winLike
+                ? include.getRemote().replace("\\", "/").equalsIgnoreCase(workspacePath)
+                : include.getRemote().replace("\\", "/").equals(workspacePath))) {
             segments.push(include.getName());
             include = include.getParent();
             if (include == null || Strings.isNullOrEmpty(include.getName())) {
