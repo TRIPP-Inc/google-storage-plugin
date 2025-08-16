@@ -26,6 +26,7 @@ import hudson.model.Run;
 import hudson.model.TaskListener;
 import java.io.IOException;
 import java.util.LinkedList;
+import java.util.Locale;
 
 /** A class to contain common utility operations */
 public class StorageUtil {
@@ -40,11 +41,31 @@ public class StorageUtil {
      * @throws UploadException when the input is malformed
      */
     public static String getRelative(FilePath include, FilePath workspace) throws UploadException {
+        if (include == null || workspace == null) {
+            throw new UploadException("include/workspace cannot be null");
+        }
+
+        // Normalize separators
+        String includePath = include.getRemote().replace("\\", "/");
+        String workspacePath = workspace.getRemote().replace("\\", "/");
+
+        // Ultra-minimal hardening
+        if (includePath.endsWith("/")) includePath = includePath.substring(0, includePath.length() - 1);
+        if (workspacePath.endsWith("/")) workspacePath = workspacePath.substring(0, workspacePath.length() - 1);
+        if (includePath.length() > 1 && includePath.charAt(1) == ':' &&
+            workspacePath.length() > 1 && workspacePath.charAt(1) == ':') {
+            includePath = includePath.toLowerCase(java.util.Locale.ROOT);
+            workspacePath = workspacePath.toLowerCase(java.util.Locale.ROOT);
+        }
+
+        include = new FilePath(include.getChannel(), includePath);
+        workspace = new FilePath(workspace.getChannel(), workspacePath);
+
         LinkedList<String> segments = new LinkedList<String>();
-        while (!include.equals(workspace)) {
+        while (include != null && !include.equals(workspace)) {
             segments.push(include.getName());
             include = include.getParent();
-            if (Strings.isNullOrEmpty(include.getName())) {
+            if (include == null || Strings.isNullOrEmpty(include.getName())) {
                 // When we reach "/" we're done either way.
                 break;
             }
